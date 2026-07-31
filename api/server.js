@@ -1,5 +1,3 @@
-const { GoogleGenAI } = require('@google/genai');
-
 const API_KEYS = [
     process.env.GEMINI_KEY_1 || "AIzaSyBplegBescNj3jvKLZthnQlOnWDRcaq4lY",
     process.env.GEMINI_KEY_2 || "AIzaSyC8CoP2N9O2IMVI9_ZAZCzBcSo5Ru28r2A",
@@ -11,13 +9,14 @@ const API_KEYS = [
 
 let currentKeyIndex = 0;
 
-function getAiClient() {
+function getApiKey() {
     const key = API_KEYS[currentKeyIndex];
     currentKeyIndex = (currentKeyIndex + 1) % API_KEYS.length;
-    return new GoogleGenAI({ apiKey: key });
+    return key;
 }
 
 module.exports = async (req, res) => {
+    // تنظیمات CORS
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -37,7 +36,7 @@ module.exports = async (req, res) => {
             return res.status(400).json({ error: "مدل گوشی وارد نشده است." });
         }
 
-        const prompt = `
+        const promptText = `
 تو یک متخصص فنی گیمینگ و تنظیمات بازی Free Fire هستی.
 مشخصات کاربر:
 - مدل دستگاه: "${device}"
@@ -45,11 +44,11 @@ module.exports = async (req, res) => {
 - نسخه اندروید: ${android}
 - نوع بازی: ${gameType}
 
-دستورالعمل:
-1. اگر نام گوشی کاملاً ساختگی یا بی معنی است (مثل "asdf", "123")، isValidDevice را false بگذار.
-2. اگر معتبر است isValidDevice را true بگذار و تنظیمات Sensitivity (0 تا 100)، DPI و اندازه دکمه شلیک (Fire Button) را محاسبه کن.
+دستورالعمل‌های مهم:
+1. اگر نام گوشی کاملاً ساختگی یا نامفهوم است (مثل "asdf", "1234")، مقدار isValidDevice را false بگذار.
+2. اگر نام گوشی معتبر است، isValidDevice را true بگذار و تنظیمات Sensitivity (0 تا 100)، DPI و اندازه دکمه شلیک (Fire Button) را برای این گوشی دقیق محاسبه کن.
 
-پاسخ را دقیقاً و **فقط** به فرمت JSON زیر برگردان (بدون هیچ کلمه اضافی):
+پاسخ را **صرفاً و فقط** به فرمت JSON زیر برگردان و هیچ متن یا توضیحات اضافی بیرون از JSON ننویس:
 {
   "isValidDevice": true,
   "errorMessage": "",
@@ -64,21 +63,36 @@ module.exports = async (req, res) => {
   "dpi": "DPI 450"
 }`;
 
-        const ai = getAiClient();
-        const response = await ai.models.generateContent({
-            model: 'gemini-1.5-pro',
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json"
-            }
+        const apiKey = getApiKey();
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{
+                    parts: [{ text: promptText }]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
+            })
         });
 
-        const responseText = response.text;
-        const resultJson = JSON.parse(responseText);
+        const data = await response.json();
+
+        if (!response.ok) {
+            console.error("Google API Error:", data);
+            return res.status(500).json({ error: "خطای کلید یا سرویس گوگل." });
+        }
+
+        const rawText = data.candidates[0].content.parts[0].text;
+        const resultJson = JSON.parse(rawText);
+
         return res.status(200).json(resultJson);
 
     } catch (error) {
-        console.error("Vercel Gemini Error:", error);
+        console.error("Vercel Direct Fetch Error:", error);
         return res.status(500).json({ error: "خطا در پردازش اطلاعات سرور." });
     }
 };
