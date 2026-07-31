@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/get-sensitivity", "destination": "/api/server.js" }
+  ]
+}
