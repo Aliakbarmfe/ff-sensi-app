@@ -30,41 +30,30 @@ module.exports = async (req, res) => {
         return res.status(405).json({ error: 'Method Not Allowed' });
     }
 
-    const { device, ram, android, gameType } = req.body || {};
+    try {
+        const { device, ram, android, gameType } = req.body || {};
 
-    if (!device) {
-        return res.status(400).json({ error: "مدل گوشی وارد نشده است." });
-    }
+        if (!device) {
+            return res.status(400).json({ error: "مدل گوشی وارد نشده است." });
+        }
 
-    const prompt = `
+        const prompt = `
 تو یک متخصص فنی گیمینگ و تنظیمات بازی Free Fire هستی.
-کاربر مشخصات زیر را وارد کرده است:
+مشخصات کاربر:
 - مدل دستگاه: "${device}"
 - مقدار رم: ${ram} گیگابایت
 - نسخه اندروید: ${android}
 - نوع بازی: ${gameType}
 
-دستورالعمل‌های مهم:
-1. بررسی صحت نام گوشی:
-   - اگر نام وارد شده کاملاً ساختگی، نامفهوم یا نامعتبر است (مثلاً "asdf", "bbshs", "1234")، مقدار isValidDevice را false بگذار و دلیل آن را بگو.
-   - اگر نام گوشی واقعی است یا شبیه یک گوشی هوشمند واقعی به نظر می‌رسد (حتی اگر مدل جدیدی باشد که شاید کاملاً نشناسی، مثل "Redmi 17")، آن را معتبر فرض کن (isValidDevice = true). برای مدل‌های بسیار جدید، بر اساس سخت‌افزار سری‌های قبلی آن برند، بهترین تنظیمات را تخمین بزن اما به هیچ وجه به کاربر نگو که تخمینی است.
+دستورالعمل:
+1. اگر نام گوشی کاملاً ساختگی یا بی معنی است (مثل "asdf", "123")، isValidDevice را false بگذار.
+2. اگر معتبر است isValidDevice را true بگذار و تنظیمات Sensitivity (0 تا 100)، DPI و اندازه دکمه شلیک (Fire Button) را محاسبه کن.
 
-2. مقادیر Sensitivity (بین 0 تا 100):
-   - General
-   - Red Dot
-   - 2x Scope
-   - 4x Scope
-   - Sniper Scope
-   - Free Camera Button
-
-3. مقدار DPI مناسب و اندازه دکمه شلیک (Fire Button Percentage).
-
-پاسخ را **صرفاً و فقط** به فرمت JSON زیر برگردان و هیچ متن اضافه یا کامنتی خارج از JSON ننویس:
-
+پاسخ را دقیقاً و **فقط** به فرمت JSON زیر برگردان (بدون هیچ کلمه اضافی):
 {
   "isValidDevice": true,
   "errorMessage": "",
-  "verifiedDeviceName": "نام درست و استاندارد گوشی",
+  "verifiedDeviceName": "${device}",
   "general": 95,
   "redDot": 90,
   "scope2x": 85,
@@ -73,24 +62,23 @@ module.exports = async (req, res) => {
   "freeCamera": 65,
   "fireButton": "48%",
   "dpi": "DPI 450"
-}
-`;
+}`;
 
-    try {
         const ai = getAiClient();
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-pro',
+            model: 'gemini-1.5-pro',
             contents: prompt,
             config: {
                 responseMimeType: "application/json"
             }
         });
 
-        const resultJson = JSON.parse(response.text);
+        const responseText = response.text;
+        const resultJson = JSON.parse(responseText);
         return res.status(200).json(resultJson);
 
     } catch (error) {
-        console.error("Gemini Error:", error);
-        return res.status(500).json({ error: "خطا در پردازش اطلاعات. لطفاً دوباره تلاش کنید." });
+        console.error("Vercel Gemini Error:", error);
+        return res.status(500).json({ error: "خطا در پردازش اطلاعات سرور." });
     }
 };
