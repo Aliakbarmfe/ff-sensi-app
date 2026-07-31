@@ -16,7 +16,6 @@ function getApiKey() {
 }
 
 module.exports = async (req, res) => {
-    // تنظیمات CORS
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -37,22 +36,25 @@ module.exports = async (req, res) => {
         }
 
         const promptText = `
-تو یک متخصص فنی گیمینگ و تنظیمات بازی Free Fire هستی.
-مشخصات کاربر:
-- مدل دستگاه: "${device}"
-- مقدار رم: ${ram} گیگابایت
-- نسخه اندروید: ${android}
-- نوع بازی: ${gameType}
+تو یک متخصص گیمینگ و تنظیمات فری فایر هستی.
+اطلاعات دستگاه کاربر:
+- نام وارد شده: "${device}"
+- رم: ${ram} گیگابایت
+- اندروید: ${android}
+- بازی: ${gameType}
 
-دستورالعمل‌های مهم:
-1. اگر نام گوشی کاملاً ساختگی یا نامفهوم است (مثل "asdf", "1234")، مقدار isValidDevice را false بگذار.
-2. اگر نام گوشی معتبر است، isValidDevice را true بگذار و تنظیمات Sensitivity (0 تا 100)، DPI و اندازه دکمه شلیک (Fire Button) را برای این گوشی دقیق محاسبه کن.
+دستورالعمل مهم بررسی نام گوشی:
+1. اگر عبارت وارد شده شامل برندها یا مدل‌های واقعی یا قدیمی گوشی است (مثل Samsung, Galaxy, Poco, Redmi, Xiaomi, Honor, Huawei, A10, J5, G5, Note و غیره)، حتماً isValidDevice را true بگذار و نام درست و اصلاح‌شده آن را در verifiedDeviceName بنویس.
+2. فقط و فقط اگر متنی که کاربر وارد کرده کاملاً بی‌معنی، تایپ تصادفی حروف، یا اعداد نامربوط است (مثل "asdf", "12345", "hjkl", "aaa")، مقدار isValidDevice را false بگذار و در errorMessage بگو: "نام گوشی وارد شده معتبر نیست!".
 
-پاسخ را **صرفاً و فقط** به فرمت JSON زیر برگردان و هیچ متن یا توضیحات اضافی بیرون از JSON ننویس:
+اگر گوشی معتبر بود (isValidDevice = true):
+تنظیمات فری فایر شامل Sensitivity (0 تا 100)، اندازه دکمه شلیک (مثلاً 45%) و DPI مناسب را محاسبه کن.
+
+پاسخ را **صرفاً و فقط** به فرمت JSON زیر برگردان و هیچ متن اضافه خارج از JSON ننویس:
 {
   "isValidDevice": true,
   "errorMessage": "",
-  "verifiedDeviceName": "${device}",
+  "verifiedDeviceName": "نام رسمی و اصلاح شده گوشی",
   "general": 95,
   "redDot": 90,
   "scope2x": 85,
@@ -83,7 +85,7 @@ module.exports = async (req, res) => {
 
         if (!response.ok) {
             console.error("Google API Error:", data);
-            return res.status(500).json({ error: "خطای کلید یا سرویس گوگل." });
+            return res.status(500).json({ error: "خطای ارتباط با گوگل." });
         }
 
         const rawText = data.candidates[0].content.parts[0].text;
@@ -92,7 +94,7 @@ module.exports = async (req, res) => {
         return res.status(200).json(resultJson);
 
     } catch (error) {
-        console.error("Vercel Direct Fetch Error:", error);
+        console.error("Server Error:", error);
         return res.status(500).json({ error: "خطا در پردازش اطلاعات سرور." });
     }
 };
